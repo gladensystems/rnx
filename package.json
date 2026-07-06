@@ -1,0 +1,41 @@
+{
+  "name": "@gladensystems/rnx",
+  "version": "0.0.1",
+  "description": "RENEX — the execution layer for agentic products. Ship an agent that takes real, consequential actions: staged, human-approved, fired exactly once. (Client — coming soon.)",
+  "keywords": [
+    "renex",
+    "ai-agent",
+    "agents",
+    "agent-safety",
+    "agentic",
+    "execution",
+    "human-in-the-loop",
+    "mcp",
+    "llm",
+    "tool-use"
+  ],
+  "homepage": "https://renex.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gladensystems/rnx.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gladensystems/rnx/issues"
+  },
+  "author": "Gladen Systems",
+  "license": "SEE LICENSE IN LICENSE",
+  "bin": {
+    "rnx": "bin/rnx.js"
+  },
+  "files": [
+    "bin/",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
