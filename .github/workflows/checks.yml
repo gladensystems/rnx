@@ -1,0 +1,49 @@
+# The merge gate for @gladensystems/rnx — the standing immune system (forked from the RENEX engine).
+# Set as the required status check on `main` in branch protection.
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Install semgrep
+        run: pipx install semgrep
+
+      - name: Semgrep gate
+        run: PYTHONUTF8=1 semgrep --config .semgrep/rnx-audit.yml src/ conformance/ --error --metrics=off
+
+      - name: Semgrep rule self-test (dead-rule guard)
+        run: node scripts/semgrep-rule-selftest.mjs
+
+      - name: Suppression-integrity audit
+        run: node scripts/audit-suppressions.mjs
+
+      - name: NUL-byte ratchet
+        run: node scripts/no-nul-bytes.mjs
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test suite (unit + conformance parity vectors)
+        run: npm test

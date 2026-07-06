@@ -1,0 +1,127 @@
+rules:
+
+  # ════════════════════════════════════════════════════════════════════════════
+  # @gladensystems/rnx (client) audit — syntactic gate (commit-time detection).
+  #
+  # Forked from the RENEX engine's fault-surface apparatus (the PORTABLE-ALL rules).
+  # SCOPE: only genuinely MECHANIZABLE shapes live here. The client's load-bearing
+  # controls are SEMANTIC (the returnShape projection matching the engine field-for-
+  # field, verify-before-trust, at-least-once dedup) — those are rule-`none` BY NATURE
+  # and proved by the conformance/ parity vectors, not by Semgrep.
+  #
+  # Every rule has a known-bad fixture under __fixtures__/<id>/ and is asserted live by
+  # scripts/semgrep-rule-selftest.mjs (the dead-rule guard). Every rule registers against
+  # an FS-ID in docs/fault-surface/FAULT_SURFACE.md. Every `nosemgrep` MUST cite the
+  # enforcing line, not a generic claim.
+  # ════════════════════════════════════════════════════════════════════════════
+
+  # ── Verify-before-trust ─────────────────────────────────────────────────────
+  - id: unverified-jwt-decode  # [FS-SIGN-VERIFY] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern: jwt.decode(...)
+    message: >
+      [FS-SIGN-VERIFY] jwt.decode() reads claims WITHOUT verifying the signature — a forged
+      token's claims are trusted. The client MUST verify the engine's principal assertion
+      (verifyPrincipalAssertion) and the RENEX session/blessing tokens BEFORE reading any
+      claim. Decode-only is acceptable ONLY for a non-authoritative read — suppress with a
+      nosemgrep citing where the verify happens.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      fault-surface: FS-SIGN-VERIFY
+
+  - id: unsigned-token-base64-decode  # [FS-SIGN-VERIFY] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern-either:
+      - pattern: JSON.parse(atob($X))
+      - pattern: JSON.parse(Buffer.from($X, "base64").toString(...))
+    message: >
+      [FS-SIGN-VERIFY] Decoding a token payload (base64 → JSON) without verifying a signature.
+      base64 is an encoding, not a signature — claims read this way are attacker-controlled.
+      This is the unsigned-state class of bug. Verify the signature, THEN read claims.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      fault-surface: FS-SIGN-VERIFY
+
+  # ── Fail closed ─────────────────────────────────────────────────────────────
+  - id: fail-open-secret-guard  # [FS-AUTH-FAILCLOSED] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern-either:
+      - pattern: |
+          if (!$SECRET) {
+            return true
+          }
+      - pattern: |
+          if (!$SECRET) {
+            return $NEXT()
+          }
+    message: >
+      [FS-AUTH-FAILCLOSED] Fail-OPEN guard — when a key/verifier/assertion is absent the code
+      ALLOWS (returns true / calls next) instead of rejecting. Fail CLOSED: a missing/expired/
+      invalid assertion or verifier MUST reject, never degrade to a less-checked path. Invert:
+      absence is a hard reject.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      fault-surface: FS-AUTH-FAILCLOSED
+
+  # ── Secret exposure ─────────────────────────────────────────────────────────
+  - id: secret-in-log  # [FS-EXPOSE-SECRET] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern-regex: '(?i)console\.(log|info|debug|warn|error)\([^)]*(secret|credential|privatekey|signingkey|bootstraptoken)[^)]*\)'
+    message: >
+      [FS-EXPOSE-SECRET] A secret-shaped value is being written to a log. The client holds no
+      signing key and no bootstrap/service credential; it MUST never log a token, connection
+      string, or credential. Log a redacted reference (e.g. a key id), never the material.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      fault-surface: FS-EXPOSE-SECRET
+
+  # ── Outbound SSRF ───────────────────────────────────────────────────────────
+  - id: raw-fetch-variable-url  # [FS-ABUSE-SSRF] — see docs/fault-surface/FAULT_SURFACE.md
+    patterns:
+      - pattern: fetch($URL, ...)
+      - pattern-not: fetch("...", ...)
+      - pattern-not: fetch(`...`, ...)
+    message: >
+      [FS-ABUSE-SSRF] Outbound fetch() to a non-literal URL. If $URL is influenced by config or
+      a caller, the client can be steered at internal/metadata endpoints. Resolve the target
+      through an allowlist (the configured engine/consumer origin), not a caller-controlled
+      string. Suppress only for a provably constant or allowlist-checked URL, citing the check.
+    severity: WARNING
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      fault-surface: FS-ABUSE-SSRF
+
+  # ── CORS on any credentialed surface the client exposes ─────────────────────
+  - id: cors-wildcard  # [FS-AUTH-CORS] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern-either:
+      - pattern: $R.setHeader("Access-Control-Allow-Origin", "*")
+      - pattern: $R.headers.set("Access-Control-Allow-Origin", "*")
+      - pattern: "{ ..., origin: \"*\", ... }"
+    message: >
+      [FS-AUTH-CORS] CORS wildcard on a credentialed surface (e.g. the /renex/deliver ingest).
+      Any origin could post to it. Replace '*' with an allowlist of trusted origins.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      cwe: CWE-942
+      fault-surface: FS-AUTH-CORS
+
+  # ── Type safety on the mirrored wire contract ───────────────────────────────
+  - id: unsafe-any-cast  # [FS-BUILD-ANY] — see docs/fault-surface/FAULT_SURFACE.md
+    pattern: $X as any
+    message: >
+      [FS-BUILD-ANY] `as any` erases a wire-contract type the client mirrors from
+      @gladensystems/renex-contract (assertion / delivery record / config shape). A rename or
+      field change then passes the compiler silently and drifts from the engine. Use the
+      contract type. ESLint no-explicit-any backs this up.
+    severity: WARNING
+    languages: [typescript]
+    metadata:
+      category: type-safety
+      fault-surface: FS-BUILD-ANY

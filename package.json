@@ -2,6 +2,7 @@
   "name": "@gladensystems/rnx",
   "version": "0.0.1",
   "description": "RENEX — the execution layer for agentic products. Ship an agent that takes real, consequential actions: staged, human-approved, fired exactly once. (Client — coming soon.)",
+  "type": "module",
   "keywords": [
     "renex",
     "ai-agent",
@@ -37,5 +38,27 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:conformance": "vitest run conformance/",
+    "semgrep": "cross-env PYTHONUTF8=1 semgrep --config .semgrep/rnx-audit.yml src/ conformance/ --error --metrics=off",
+    "semgrep:selftest": "node scripts/semgrep-rule-selftest.mjs",
+    "suppressions": "node scripts/audit-suppressions.mjs",
+    "nonul": "node scripts/no-nul-bytes.mjs",
+    "check": "npm run semgrep && npm run semgrep:selftest && npm run suppressions && npm run nonul && npm run lint && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^4.1.9"
   }
 }
