@@ -24,14 +24,36 @@ client runs **inside the integrator's app**, where it does four things and nothi
 4. **Ingest** — receive fired X records (and consent events), verify + dedup, hand to the integrator's system
    of record.
 
-## The keystone dependency — `@gladensystems/renex-contract`
+## The keystone dependency — `@gladensystems/renex-contract` (BUNDLED)
 
 **Do not re-declare the wire types by hand.** All four contracts below are pinned in the engine and published
 as the shared package **`@gladensystems/renex-contract`** (schemas + the versioned artifact types + the
-reference verifier/projector + the verify-before-read token codec). The client **depends on that package** and
-mirrors it — this is what makes "the SDK must mirror the engine field-for-field" *true by construction* instead
-of by discipline. Standing up `renex-contract` (extraction from the engine) is this repo's **first task**; no
-client runtime code lands before it.
+reference verifier/projector + the verify-before-read token codec). The client **mirrors it** — this is what
+makes "the SDK must mirror the engine field-for-field" *true by construction* instead of by discipline.
+Standing up `renex-contract` (extraction from the engine) is this repo's **first task**; no client runtime code
+lands before it.
+
+### Distribution — BUNDLE the contract into the published client (decided)
+
+The client ships **self-contained**: `renex-contract` is **inlined into the client's published artifact at
+build time**, not resolved by integrators as a separate package. `npm i @gladensystems/rnx` installs **one**
+package; there is no second `@gladensystems/renex-contract` in the integrator's tree.
+
+- **Why bundle, not a transitive dep:** (1) **DX** — the thin client's whole promise is "install one thing,
+  done"; (2) **version-lock** — bundling freezes the *exact* contract version into each client release, so the
+  client and the contract it mirrors can never version-skew inside an integrator's `node_modules`. The drift
+  the contract exists to prevent cannot reappear at the install boundary.
+- **Mechanism:** `renex-contract` is a **build-time dependency**; the client's build (tsup/esbuild) tree-shakes
+  and inlines its source (and `zod`) into `dist/`. The client **re-exports** the contract types integrators
+  need on their own routes (the principal-assertion verifier, the ingest record types) from its own public API
+  — integrators import from `@gladensystems/rnx`, never a second package. Ship only `dist/` + `.d.ts` in
+  `files`; the contract never appears as a nested package. *(Fallback if no bundler is wired yet:
+  `bundledDependencies` — packs the installed copy into the tarball; simpler, larger, keeps a nested module.)*
+- **Version coordination:** the published client pins an **exact** contract version (bundled = frozen). A wire
+  change = publish a new `renex-contract` → rebuild + republish the client. The **engine and control plane
+  (private) consume the contract from the registry normally** — only the public client bundles.
+- **Dev:** workspace / `file:` link to the local contract while iterating; the release build inlines the
+  versioned copy.
 
 ## The trust boundary the client OWNS (the load-bearing part)
 

@@ -14,10 +14,14 @@ Sibling repos: `renex` (engine, private), `renex-control-plane` (authority tier,
 ## The keystone rule — mirror, never re-declare
 
 Every wire type the client touches (config schema, principal assertion, projection grammar, delivery record)
-is pinned in the engine and published as **`@gladensystems/renex-contract`**. **Depend on that package; never
-hand-copy a schema.** This makes "the SDK mirrors the engine field-for-field" true by construction. Any wire
-change spans **engine + client + control plane** — coordinate via a `renex-contract` version bump, never ship
-one side alone.
+is pinned in the engine and published as **`@gladensystems/renex-contract`**. **Never hand-copy a schema.**
+This makes "the SDK mirrors the engine field-for-field" true by construction. Any wire change spans **engine +
+client + control plane** — coordinate via a `renex-contract` version bump, never ship one side alone.
+
+**The contract is BUNDLED into the published client** (build-time dependency, inlined into `dist/` by the
+build — tsup/esbuild — and the needed types re-exported from `@gladensystems/rnx`). Integrators install one
+self-contained package; there is no separate `renex-contract` in their tree, and the exact contract version is
+frozen into each client release (no install-time version skew). See `docs/CLIENT_BUILD.md` §Distribution.
 
 ## The load-bearing controls (the client's trust boundary)
 
